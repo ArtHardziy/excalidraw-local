@@ -32,6 +32,15 @@
 *.excalidraw
 *.excalidrawlib
 
+# MCP implementation plan.
+!/docs/
+/docs/*
+!/docs/superpowers/
+/docs/superpowers/*
+!/docs/superpowers/plans/
+/docs/superpowers/plans/*
+!/docs/superpowers/plans/2026-11-29-excalidraw-mcp.md
+
 # OpenSpec baseline.
 !/openspec/
 /openspec/*
@@ -43,3 +52,28 @@
 !/openspec/specs/local-storage/spec.md
 !/openspec/specs/scene-exchange/spec.md
 !/openspec/specs/editor-interface/spec.md
+
+!/openspec/specs/live-canvas-mcp/spec.md
+
+# OpenSpec archive for live canvas MCP.
+!/openspec/changes/
+/openspec/changes/*
+!/openspec/changes/archive/
+/openspec/changes/archive/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/.openspec.yaml
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/proposal.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/design.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/tasks.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/live-canvas-mcp/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/live-canvas-mcp/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/live-canvas-mcp/spec.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/board-workspace/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/board-workspace/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/board-workspace/spec.md
+
+!/mcp-server.mjs
+!/mcp_bridge.py

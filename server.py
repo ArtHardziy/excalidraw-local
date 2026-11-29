@@ -11,6 +11,8 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
+from mcp_bridge import Bridge, Workspace
+
 DIST = Path(__file__).resolve().with_name("dist")
 LIMIT = 64 * 1024 * 1024
 EXTENSIONS = {".excalidraw", ".png", ".svg"}
@@ -171,6 +173,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = self.rfile.read(size)
                 new_revision = self.server.store.save(path, data, match.strip('"') if match else None)
                 self.json_reply(200, {"revision": new_revision})
+            elif url.path == "/api/mcp/status":
+                self.json_reply(200, {"enabled": bool(getattr(self.server, "mcp_secret", None))})
             elif url.path == "/api/tree":
                 self.json_reply(200, self.server.store.entries(path))
             elif url.path == "/api/file":
@@ -189,6 +193,66 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(400, {"error": "Некорректный запрос"})
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    def log_request(self, code="-", size="-"):
+        if self.path != "/api/mcp/poll" or code != 200:
+            super().log_request(code, size)
+
+    def do_POST(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        try:
+            if not getattr(self.server, "mcp_secret", None):
+                raise RequestError(404, "MCP выключен")
+            if self.headers.get("Host") != host:
+                raise RequestError(403, "Недопустимый адрес")
+            route = self.path
+            if route == "/api/mcp/call":
+                expected = f"Bearer {self.server.mcp_secret}".encode()
+                if self.headers.get("Origin") is not None or not secrets.compare_digest(
+                    self.headers.get("Authorization", "").encode(), expected
+                ):
+                    raise RequestError(403, "Неверный секрет MCP")
+            elif self.headers.get("Origin") != f"http://{host}":
+                raise RequestError(403, "Недопустимый источник запроса")
+            if self.headers.get_content_type() != "application/json":
+                raise RequestError(415, "Ожидается application/json")
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= LIMIT:
+                raise RequestError(413, "Недопустимый размер запроса")
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError()
+            bridge = self.server.bridge
+            session = self.headers.get("X-MCP-Session")
+            if route == "/api/mcp/call":
+                response = bridge.call(body["tool"], body["args"])
+            elif route == "/api/mcp/connect":
+                response = {"session": bridge.connect()}
+            elif route == "/api/mcp/disconnect":
+                bridge.disconnect(session)
+                response = {}
+            elif route == "/api/mcp/poll":
+                response = {"command": bridge.poll(session)}
+            elif route == "/api/mcp/result":
+                bridge.finish(session, body["id"], body["result"])
+                response = {}
+            elif route == "/api/mcp/workspace":
+                with bridge.lock:
+                    command = bridge.check_command(session, body["id"])
+                    if "workspace_result" not in command:
+                        command["workspace_result"] = self.server.workspace.execute(command["tool"], command["args"])
+                    response = command["workspace_result"]
+            else:
+                raise RequestError(404, "Адрес не найден")
+            self.json_reply(200, response)
+        except RequestError as error:
+            self.json_reply(error.status, {"error": str(error)})
+        except (ValueError, KeyError, TypeError, RecursionError):
+            self.json_reply(400, {"error": "Некорректный запрос"})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except OSError as error:
+            self.json_reply(409, {"error": error.strerror or "Ошибка файловой операции"})
 
     def do_GET(self):
         self.handle_request()
@@ -219,6 +283,9 @@ def main():
     try:
         with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
             server.store = store
+            server.mcp_secret = os.environ.get("EXCALIDRAW_MCP_SECRET")
+            server.bridge = Bridge(RequestError)
+            server.workspace = Workspace(store, RequestError)
             print(f"http://127.0.0.1:{args.port} — {store.root}", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:

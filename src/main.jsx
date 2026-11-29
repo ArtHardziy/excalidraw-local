@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { Excalidraw, MainMenu, loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import "./style.css";
+import { canvasCommand } from "./mcp-canvas.js";
+import { mcpRequest, useMcpTab } from "./mcp-tab.js";
 
 
 const mimeTypes = { png: "image/png", svg: "image/svg+xml", excalidraw: "application/json" };
@@ -82,6 +84,7 @@ function App() {
   const pending = useRef(false);
   const choice = useRef(null);
   const input = useRef(null);
+  const mcp = useMcpTab(runMcp, report);
 
   function markDirty(value) {
     changed.current = value;
@@ -163,7 +166,7 @@ function App() {
     return !changed.current;
   }
 
-  async function confirmTransition() {
+  async function confirmTransition(ensureCurrent = () => {}) {
     if (!changed.current) return true;
     const dialog = choice.current;
     const decision = await new Promise((resolve) => {
@@ -171,6 +174,7 @@ function App() {
       dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
       dialog.showModal();
     });
+    ensureCurrent();
     if (decision === "save") return save();
     return decision === "discard";
   }
@@ -181,13 +185,17 @@ function App() {
     setBoard((current) => ({ key: current.key + 1, path, revision, data, name }));
   }
 
-  async function perform(action) {
-    if (pending.current || !api.current) return;
+  async function perform(action, propagate = false) {
+    if (pending.current || !api.current) {
+      if (propagate) throw new Error("Редактор занят");
+      return;
+    }
     pending.current = true;
     setBusy(true);
     try {
-      await action();
+      return await action();
     } catch (error) {
+      if (propagate) throw error;
       report(error.message);
     } finally {
       pending.current = false;
@@ -195,16 +203,56 @@ function App() {
     }
   }
 
+  async function loadBoard(path, ensureCurrent = () => {}) {
+    if (!(await confirmTransition(ensureCurrent))) return { opened: false };
+    ensureCurrent();
+    const response = await request("file", path);
+    const data = await decodeScene(await response.blob(), fileName(path));
+    const revision = extension(path) === "excalidraw" ? response.headers.get("ETag").slice(1, -1) : null;
+    ensureCurrent();
+    select(parentPath(path));
+    replaceBoard(path, revision, data);
+    report("Открыто · " + path);
+    return { opened: true, path };
+  }
+
   function openFile(path) {
+    return perform(() => loadBoard(path));
+  }
+
+  function runMcp(command, connection, ensureCurrent) {
     return perform(async () => {
-      if (!(await confirmTransition())) return;
-      const response = await request("file", path);
-      const data = await decodeScene(await response.blob(), fileName(path));
-      const revision = extension(path) === "excalidraw" ? response.headers.get("ETag").slice(1, -1) : null;
-      select(parentPath(path));
-      replaceBoard(path, revision, data);
-      report("Открыто · " + path);
-    });
+      const { tool, args } = command;
+      if (["read_canvas", "add_elements", "update_elements", "delete_elements"].includes(tool)) {
+        const editor = api.current;
+        const context = { session: connection.session, boardId: String(board.key), path: board.path || null };
+        return canvasCommand(editor, command, context, ensureCurrent);
+      }
+      if (tool === "open_board") return loadBoard(args.path, ensureCurrent);
+      const result = await mcpRequest("workspace", connection.token, { id: command.id });
+      if (tool === "list_workspace") return { ...result, openBoard: board.path || null };
+      if (result.moved) {
+        const remap = (path) => {
+          const move = result.moved.find(({ from }) => path === from ||
+            (tool === "rename_folder" && path.startsWith(from + "/")));
+          return move ? move.to + path.slice(move.from.length) : path;
+        };
+        setBoard((current) => {
+          const path = remap(current.path);
+          return path === current.path ? current : { ...current, path, name: path };
+        });
+        select(remap);
+      }
+      setRefresh((value) => value + 1);
+      if (tool === "create_board" && args.open) {
+        try {
+          return { ...result, ...(await loadBoard(result.path, ensureCurrent)) };
+        } catch (error) {
+          return { ...result, opened: false, error: error.message };
+        }
+      }
+      return result;
+    }, true);
   }
 
   function newBoard() {
@@ -274,6 +322,9 @@ function App() {
           <button aria-label="Локальные папки" aria-expanded={foldersVisible}
             onClick={() => showFolders(!foldersVisible)}>☰</button>
           <strong title={board.name}>{board.name || "Без названия"}{dirty ? " *" : ""}</strong>
+          {mcp.enabled && <button disabled={busy} onClick={mcp.toggle}>
+            {mcp.connected ? "Отключить MCP" : "Подключить MCP"}
+          </button>}
           <button disabled={busy} onClick={newBoard}>Новая доска</button>
           <button disabled={busy} onClick={() => perform(() => save())}>Сохранить</button>
           <button disabled={busy} onClick={() => perform(() => save(true))}>Сохранить копию</button>
