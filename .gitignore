@@ -34,6 +34,15 @@
 *.excalidraw
 *.excalidrawlib
 
+# MCP implementation plan.
+!/docs/
+/docs/*
+!/docs/superpowers/
+/docs/superpowers/*
+!/docs/superpowers/plans/
+/docs/superpowers/plans/*
+!/docs/superpowers/plans/2026-11-29-excalidraw-mcp.md
+
 # OpenSpec baseline.
 !/openspec/
 /openspec/*
@@ -48,7 +57,9 @@
 
 !/openspec/specs/acp-canvas-chat/spec.md
 
-# Archived ACP canvas chat proposal.
+!/openspec/specs/live-canvas-mcp/spec.md
+
+# OpenSpec archives.
 !/openspec/changes/
 /openspec/changes/*
 !/openspec/changes/archive/
@@ -70,3 +81,31 @@
 !/docs/superpowers/plans/
 /docs/superpowers/plans/*
 !/docs/superpowers/plans/2026-11-30-excalidraw-acp.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/.openspec.yaml
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/proposal.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/design.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/tasks.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/live-canvas-mcp/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/live-canvas-mcp/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/live-canvas-mcp/spec.md
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/board-workspace/
+/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/board-workspace/*
+!/openspec/changes/archive/2026-11-29-add-excalidraw-mcp/specs/board-workspace/spec.md
+
+!/mcp-server.mjs
+!/mcp_bridge.py
+
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/
+/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/*
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/.openspec.yaml
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/proposal.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/design.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/tasks.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/
+/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/*/*
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/board-workspace/spec.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/local-storage/spec.md
