@@ -11,6 +11,8 @@ from pathlib import Path
 from threading import Lock
 from urllib.parse import parse_qs, urlsplit
 
+from acp import MAX_BYTES, run_prompt
+
 DIST = Path(__file__).resolve().with_name("dist")
 LIMIT = 64 * 1024 * 1024
 EXTENSIONS = {".excalidraw", ".png", ".svg"}
@@ -147,17 +149,40 @@ class Handler(BaseHTTPRequestHandler):
     def json_reply(self, status, data):
         self.reply(status, json.dumps(data, ensure_ascii=True).encode())
 
-    def handle_request(self, write=False):
+    def handle_request(self, write=False, prompt=False):
         host = f"127.0.0.1:{self.server.server_port}"
         try:
             if self.headers.get("Host") != host:
                 raise RequestError(403, "Откройте приложение по адресу 127.0.0.1")
             origin = self.headers.get("Origin")
-            if (write or origin is not None) and origin != f"http://{host}":
+            if (write or prompt or origin is not None) and origin != f"http://{host}":
                 raise RequestError(403, "Недопустимый источник запроса")
             url = urlsplit(self.path)
             path = parse_qs(url.query).get("path", [""])[0]
-            if write:
+            if prompt:
+                if url.path != "/api/acp/prompt":
+                    raise RequestError(404, "Адрес не найден")
+                if self.headers.get_content_type() != "application/json":
+                    raise RequestError(415, "Ожидается application/json")
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= MAX_BYTES:
+                    raise RequestError(413, "Недопустимый размер запроса")
+                body = json.loads(self.rfile.read(size))
+                if (not isinstance(body, dict) or set(body) != {"profileId", "prompt"}
+                        or not isinstance(body["profileId"], str)
+                        or not isinstance(body["prompt"], str) or not body["prompt"].strip()):
+                    raise RequestError(400, "Некорректный запрос агента")
+                profile = getattr(self.server, "profiles", {}).get(body["profileId"])
+                if profile is None:
+                    raise RequestError(404, "Профиль агента не настроен")
+                try:
+                    answer = run_prompt(profile["argv"], body["prompt"])
+                except TimeoutError as error:
+                    raise RequestError(504, "Агент не ответил вовремя") from error
+                except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                    raise RequestError(502, "Не удалось получить ответ ACP-агента") from error
+                self.json_reply(200, {"text": answer})
+            elif write:
                 if url.path != "/api/file":
                     raise RequestError(404, "Адрес не найден")
                 if self.headers.get_content_type() != "application/json":
@@ -171,6 +196,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = self.rfile.read(size)
                 new_revision = self.server.store.save(path, data, match.strip('"') if match else None)
                 self.json_reply(200, {"revision": new_revision})
+            elif url.path == "/api/acp/profiles":
+                profiles = getattr(self.server, "profiles", {})
+                self.json_reply(200, [{"id": key, "label": item["label"]} for key, item in profiles.items()])
             elif url.path == "/api/tree":
                 self.json_reply(200, self.server.store.entries(path))
             elif url.path == "/api/file":
@@ -196,6 +224,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         self.handle_request(write=True)
 
+    def do_POST(self):
+        self.handle_request(prompt=True)
+
     def setup(self):
         self.request.settimeout(15)
         super().setup()
@@ -205,7 +236,23 @@ def main():
     parser = argparse.ArgumentParser(description="Локальный Excalidraw")
     parser.add_argument("root", type=Path, help="папка с досками")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--acp-config", type=Path, help="локальный JSON с профилями ACP")
     args = parser.parse_args()
+    profiles = {}
+    if args.acp_config:
+        try:
+            profiles = json.loads(args.acp_config.read_text(encoding="utf-8"))
+            if not isinstance(profiles, dict) or any(
+                not key or not isinstance(item, dict)
+                or not isinstance(item.get("label"), str) or not item["label"].strip()
+                or not isinstance(item.get("argv"), list) or not item["argv"]
+                or any(not isinstance(arg, str) or not arg or "\0" in arg for arg in item["argv"])
+                for key, item in profiles.items()
+            ):
+                raise ValueError()
+        except (OSError, ValueError):
+            parser.error("Не удалось прочитать профили ACP")
+
     if not (DIST / "index.html").is_file():
         parser.error("Интерфейс не собран. Выполните bash ./build.sh")
     if not 1 <= args.port <= 65535:
@@ -219,6 +266,7 @@ def main():
     try:
         with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
             server.store = store
+            server.profiles = profiles
             print(f"http://127.0.0.1:{args.port} — {store.root}", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:

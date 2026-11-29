@@ -48,3 +48,40 @@ button:disabled { cursor: default; opacity: .65; }
 .app > dialog::backdrop { background: var(--backdrop); }
 .app > dialog h2 { font-size: 18px; margin: 0; }
 .dialog-actions { justify-content: flex-end; }
+
+.agent-chat {
+  position: absolute;
+  right: 1rem;
+  bottom: 4rem;
+  z-index: 5;
+  display: grid;
+  justify-items: end;
+  gap: .5rem;
+}
+
+.agent-chat section {
+  width: min(22rem, 70vw);
+  background: var(--surface);
+  color: var(--text, CanvasText);
+  border: 1px solid var(--border, GrayText);
+  border-radius: .5rem;
+  padding: .75rem;
+}
+
+.agent-chat form {
+  display: grid;
+  gap: .5rem;
+}
+
+.agent-chat textarea {
+  color: inherit;
+  background: inherit;
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.agent-chat-log {
+  max-height: 12rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

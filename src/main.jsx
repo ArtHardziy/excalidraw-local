@@ -1,3 +1,4 @@
+import AgentChat from "./AgentChat.jsx";
 import "./assets.js";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -294,6 +295,7 @@ function App() {
               <menu.ChangeCanvasBackground />
             </MainMenu>
           </Excalidraw>
+          <AgentChat key={`chat-${board.key}`} api={api} />
         </div>
         <div className="status" role="status">{feedback || "Папка сохранения · " + (folder || "/")}</div>
       </main>
