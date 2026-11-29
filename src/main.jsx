@@ -54,12 +54,6 @@ function Folder({ path, selected, select, openFile, active, refresh, report, bus
   );
 }
 
-function sceneSignature(elements, state) {
-  return JSON.stringify(elements.filter((element) => !element.isDeleted)
-    .map(({ id, versionNonce }) => [id, versionNonce])) +
-    serializeAsJSON([], state, {}, "local");
-}
-
 async function decodeScene(blob, name) {
   try {
     return await loadFromBlob(new File([blob], name, { type: mimeTypes[extension(name)] }), null, null);
@@ -68,20 +62,65 @@ async function decodeScene(blob, name) {
   }
 }
 
-function App() {
-  const [theme, setTheme] = useState(() =>
-    localStorage.getItem("excalidraw-local-theme") === "dark" ? "dark" : "light");
-  const [board, setBoard] = useState({ key: 0, data: null, path: "", revision: null, name: "" });
-  const [folder, select] = useState("");
+const emptyBoard = { path: "", revision: null, name: "" };
+
+async function restoreBoard(storageKey) {
+  const snapshot = JSON.parse(sessionStorage.getItem(storageKey));
+  if (!snapshot) return {};
+  const { board, folder, scene, attempt } = snapshot;
+  let dirty = snapshot.dirty;
+  let feedback = "";
+  let data;
+  const path = attempt?.path || board.path;
+  if (path && (board.revision || attempt)) {
+    try {
+      const response = await request("file", path);
+      const revision = response.headers.get("ETag").slice(1, -1);
+      if (attempt && revision === attempt.revision) {
+        Object.assign(board, { path, name: path, revision });
+        dirty = scene !== await response.text();
+      } else if (!dirty) {
+        data = await decodeScene(await response.blob(), fileName(path));
+        board.revision = revision;
+      } else if (revision !== board.revision || path !== board.path) {
+        feedback = "Файл изменился на диске";
+      }
+    } catch (error) {
+      dirty = true;
+      feedback = error.message;
+    }
+  }
+  return { board, folder, data: data ?? JSON.parse(scene), dirty, feedback };
+}
+
+function App({ storageKey, restored }) {
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("excalidraw-local-theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+  const [board, setBoard] = useState({ ...emptyBoard, ...restored.board, key: 0, data: restored.data });
+  const [folder, setFolder] = useState(restored.folder ?? "");
   const [refresh, setRefresh] = useState(0);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(!!restored.dirty);
   const [busy, setBusy] = useState(false);
-  const [feedback, report] = useState("");
+  const [feedback, report] = useState(restored.feedback ?
+    "Восстановлен черновик · " + restored.feedback : "");
   const [foldersVisible, showFolders] = useState(true);
+  const active = useRef(restored.board ?? emptyBoard);
+  const selected = useRef(folder);
   const api = useRef(null);
   const baseline = useRef(null);
-  const changed = useRef(false);
+  const latest = useRef(null);
+  const changed = useRef(!!restored.dirty);
+  const recoverable = useRef(!!restored.dirty);
   const pending = useRef(false);
+  const attempt = useRef(null);
+  const autoWrite = useRef(null);
+  const timer = useRef(null);
+  const autoBlocked = useRef(!!restored.feedback);
   const choice = useRef(null);
   const input = useRef(null);
   const mcp = useMcpTab(runMcp, report);
@@ -91,23 +130,67 @@ function App() {
     setDirty(value);
   }
 
-  function currentSignature() {
-    return sceneSignature(api.current.getSceneElements(), api.current.getAppState());
+  function remember(scene = latest.current) {
+    if (scene === null) return;
+    try {
+      if (!storageKey) throw new Error();
+      sessionStorage.setItem(storageKey, JSON.stringify({
+        board: active.current, folder: selected.current, scene,
+        dirty: changed.current, attempt: attempt.current,
+      }));
+      recoverable.current = true;
+    } catch {
+      recoverable.current = false;
+      if (changed.current) report("Не удалось сохранить черновик в браузере");
+    }
   }
 
-  function onChange(elements, state) {
+  function select(path) {
+    selected.current = path;
+    setFolder(path);
+    remember();
+  }
+
+  function scheduleSave() {
+    clearTimeout(timer.current);
+    if (!changed.current || !active.current.revision || autoBlocked.current ||
+        pending.current || autoWrite.current) return;
+    timer.current = setTimeout(() => {
+      autoWrite.current = save(false, true).catch((error) => {
+        autoBlocked.current = true;
+        report("Не удалось сохранить файл · " + error.message);
+      }).finally(() => {
+        autoWrite.current = null;
+        scheduleSave();
+      });
+    }, 450);
+  }
+
+  function onChange(elements, state, files) {
+    if (state.isLoading) return;
     if (state.theme !== theme) {
       setTheme(state.theme);
-      localStorage.setItem("excalidraw-local-theme", state.theme);
+      try {
+        localStorage.setItem("excalidraw-local-theme", state.theme);
+      } catch {
+        // The editor can still change theme when browser storage is disabled.
+      }
     }
-    const signature = sceneSignature(elements, state);
-    if (baseline.current === null) baseline.current = signature;
-    markDirty(signature !== baseline.current);
+    const scene = serializeAsJSON(elements, state, files, "local");
+    if (latest.current === scene) return;
+    if (latest.current === null && !changed.current) baseline.current = scene;
+    latest.current = scene;
+    if (!changed.current && scene !== baseline.current) {
+      report((message) => message.startsWith("Сохранено · ") ? "Есть несохранённые правки" : message);
+    }
+    markDirty(scene !== baseline.current);
+    remember();
+    scheduleSave();
   }
 
   useEffect(() => {
     const warn = (event) => {
-      if (changed.current) {
+      if (changed.current && !recoverable.current) {
         event.preventDefault();
         event.returnValue = true;
       }
@@ -135,34 +218,54 @@ function App() {
     return (await response.json()).revision;
   }
 
-  async function save(forceCopy = false) {
-    let path = !forceCopy && board.revision ? board.path : askName(
-      (board.name ? fileName(board.name).replace(/\.[^.]+$/, "") : "Новая доска") +
+  async function save(forceCopy = false, automatic = false) {
+    const current = active.current;
+    let path = !forceCopy && current.revision ? current.path : askName(
+      (current.name ? fileName(current.name).replace(/\.[^.]+$/, "") : "Новая доска") +
       (forceCopy ? " — копия.excalidraw" : ".excalidraw"));
     if (!path) return false;
 
     const editor = api.current;
-    const signature = currentSignature();
     const data = serializeAsJSON(editor.getSceneElements(), editor.getAppState(), editor.getFiles(), "local");
-    let expected = !forceCopy && path === board.path ? board.revision : null;
+    if (latest.current !== data) {
+      latest.current = data;
+      markDirty(data !== baseline.current);
+      remember();
+    }
+    let expected = !forceCopy && path === current.path ? current.revision : null;
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
+    const targetRevision = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
     let revision;
     while (true) {
+      attempt.current = { path, revision: targetRevision };
+      remember();
       try {
         revision = await write(path, data, expected);
         break;
       } catch (error) {
-        if (error.status !== 409) throw error;
+        if (error.status) {
+          attempt.current = null;
+          remember();
+        }
+        if (error.status === 409 && expected) autoBlocked.current = true;
+        if (automatic || error.status !== 409) throw error;
         report(error.message + ". Можно сохранить копию.");
         path = askName(fileName(path).replace(/\.excalidraw$/i, "") + " — копия.excalidraw");
         if (!path) return false;
         expected = null;
       }
     }
-    baseline.current = signature;
-    markDirty(currentSignature() !== signature);
-    setBoard((current) => ({ ...current, path, name: path, revision }));
-    setRefresh((value) => value + 1);
-    report("Сохранено · " + path);
+    const moved = path !== current.path || !current.revision;
+    active.current = { path, name: path, revision };
+    baseline.current = data;
+    attempt.current = null;
+    autoBlocked.current = false;
+    if (latest.current === null) latest.current = data;
+    markDirty(latest.current !== data);
+    remember();
+    setBoard((previous) => ({ ...previous, ...active.current }));
+    if (moved) setRefresh((value) => value + 1);
+    report(changed.current ? "Есть правки после записи · " + path : "Сохранено · " + path);
     return !changed.current;
   }
 
@@ -180,8 +283,14 @@ function App() {
   }
 
   function replaceBoard(path, revision, data, name = path) {
+    active.current = { path, revision, name };
+    attempt.current = null;
+    autoBlocked.current = false;
     baseline.current = null;
+    latest.current = null;
+    recoverable.current = false;
     markDirty(false);
+    remember(serializeAsJSON(data?.elements ?? [], data?.appState ?? {}, data?.files ?? {}, "local"));
     setBoard((current) => ({ key: current.key + 1, path, revision, data, name }));
   }
 
@@ -191,8 +300,10 @@ function App() {
       return;
     }
     pending.current = true;
+    clearTimeout(timer.current);
     setBusy(true);
     try {
+      if (autoWrite.current) await autoWrite.current;
       return await action();
     } catch (error) {
       if (propagate) throw error;
@@ -200,6 +311,7 @@ function App() {
     } finally {
       pending.current = false;
       setBusy(false);
+      scheduleSave();
     }
   }
 
@@ -225,23 +337,27 @@ function App() {
       const { tool, args } = command;
       if (["read_canvas", "add_elements", "update_elements", "delete_elements"].includes(tool)) {
         const editor = api.current;
-        const context = { session: connection.session, boardId: String(board.key), path: board.path || null };
+        const context = { session: connection.session, boardId: String(board.key), path: active.current.path || null };
         return canvasCommand(editor, command, context, ensureCurrent);
       }
       if (tool === "open_board") return loadBoard(args.path, ensureCurrent);
       const result = await mcpRequest("workspace", connection.token, { id: command.id });
-      if (tool === "list_workspace") return { ...result, openBoard: board.path || null };
+      if (tool === "list_workspace") return { ...result, openBoard: active.current.path || null };
       if (result.moved) {
         const remap = (path) => {
           const move = result.moved.find(({ from }) => path === from ||
             (tool === "rename_folder" && path.startsWith(from + "/")));
           return move ? move.to + path.slice(move.from.length) : path;
         };
-        setBoard((current) => {
-          const path = remap(current.path);
-          return path === current.path ? current : { ...current, path, name: path };
-        });
-        select(remap);
+        const path = remap(active.current.path);
+        if (path !== active.current.path) {
+          active.current = { ...active.current, path, name: path };
+          setBoard((current) => ({ ...current, ...active.current }));
+        }
+        if (attempt.current) {
+          attempt.current = { ...attempt.current, path: remap(attempt.current.path) };
+        }
+        select(remap(selected.current));
       }
       setRefresh((value) => value + 1);
       if (tool === "create_board" && args.open) {
@@ -365,4 +481,18 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+async function start() {
+  let storageKey;
+  let restored = {};
+  try {
+    const response = await request("workspace", "");
+    const { id } = await response.json();
+    storageKey = "excalidraw-local-scene:" + id;
+    restored = await restoreBoard(storageKey);
+  } catch (error) {
+    restored.feedback = error.message;
+  }
+  createRoot(document.getElementById("root")).render(<App {...{ storageKey, restored }} />);
+}
+
+start();

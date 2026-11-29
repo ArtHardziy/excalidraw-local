@@ -32,6 +32,7 @@ def revision(data):
 class Store:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
+        self.workspace = revision(os.fsencode(self.root))
         self.write_lock = Lock()
         if not self.root.is_dir():
             raise NotADirectoryError(self.root)
@@ -175,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_reply(200, {"revision": new_revision})
             elif url.path == "/api/mcp/status":
                 self.json_reply(200, {"enabled": bool(getattr(self.server, "mcp_secret", None))})
+            elif url.path == "/api/workspace":
+                self.json_reply(200, {"id": self.server.store.workspace})
             elif url.path == "/api/tree":
                 self.json_reply(200, self.server.store.entries(path))
             elif url.path == "/api/file":
@@ -193,6 +196,8 @@ class Handler(BaseHTTPRequestHandler):
             self.json_reply(400, {"error": "Некорректный запрос"})
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except OSError:
+            self.json_reply(500, {"error": "Не удалось выполнить файловую операцию"})
 
     def log_request(self, code="-", size="-"):
         if self.path != "/api/mcp/poll" or code != 200:

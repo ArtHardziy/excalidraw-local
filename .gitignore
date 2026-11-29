@@ -77,3 +77,14 @@
 
 !/mcp-server.mjs
 !/mcp_bridge.py
+
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/
+/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/*
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/.openspec.yaml
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/proposal.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/design.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/tasks.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/
+/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/*/*
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/board-workspace/spec.md
+!/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/local-storage/spec.md
