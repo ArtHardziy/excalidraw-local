@@ -42,6 +42,7 @@ button:disabled { cursor: default; opacity: .65; }
 .row:hover, .row.selected { background: var(--selected); }
 .app > main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .editor { flex: 1; min-height: 0; position: relative; }
+.local-help-description { flex-basis: 100%; }
 .status { min-height: 17px; padding: 4px 12px; background: var(--surface-muted); border-top: 1px solid var(--border); }
 .app > dialog { border: 1px solid var(--border); border-radius: 12px; padding: 20px; color: inherit; background: var(--surface); }
 .app > dialog::backdrop { background: var(--backdrop); }

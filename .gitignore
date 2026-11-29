@@ -31,3 +31,15 @@
 *.pfx
 *.excalidraw
 *.excalidrawlib
+
+# OpenSpec baseline.
+!/openspec/
+/openspec/*
+!/openspec/config.yaml
+!/openspec/specs/
+/openspec/specs/*/*
+!/openspec/specs/local-runtime/spec.md
+!/openspec/specs/board-workspace/spec.md
+!/openspec/specs/local-storage/spec.md
+!/openspec/specs/scene-exchange/spec.md
+!/openspec/specs/editor-interface/spec.md
