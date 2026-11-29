@@ -46,17 +46,21 @@
 !/openspec/specs/scene-exchange/spec.md
 !/openspec/specs/editor-interface/spec.md
 
-# ACP canvas chat proposal.
+!/openspec/specs/acp-canvas-chat/spec.md
+
+# Archived ACP canvas chat proposal.
 !/openspec/changes/
 /openspec/changes/*
-!/openspec/changes/add-acp-canvas-chat/
-!/openspec/changes/add-acp-canvas-chat/.openspec.yaml
-!/openspec/changes/add-acp-canvas-chat/proposal.md
-!/openspec/changes/add-acp-canvas-chat/design.md
-!/openspec/changes/add-acp-canvas-chat/tasks.md
-!/openspec/changes/add-acp-canvas-chat/specs/
-!/openspec/changes/add-acp-canvas-chat/specs/acp-canvas-chat/
-!/openspec/changes/add-acp-canvas-chat/specs/acp-canvas-chat/spec.md
+!/openspec/changes/archive/
+/openspec/changes/archive/*
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/.openspec.yaml
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/proposal.md
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/design.md
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/tasks.md
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/specs/
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/specs/acp-canvas-chat/
+!/openspec/changes/archive/2026-11-29-add-acp-canvas-chat/specs/acp-canvas-chat/spec.md
 
 # ACP implementation plan.
 !/docs/

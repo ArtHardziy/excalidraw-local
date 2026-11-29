@@ -54,6 +54,7 @@ bash ./run.sh /home/work/diagrams --acp-config /home/work/acp-profiles.json
 - [Работа с досками](openspec/specs/board-workspace/spec.md)
 - [Локальное хранилище](openspec/specs/local-storage/spec.md)
 - [Импорт и экспорт](openspec/specs/scene-exchange/spec.md)
+- [Чат с агентом](openspec/specs/acp-canvas-chat/spec.md)
 - [Интерфейс редактора](openspec/specs/editor-interface/spec.md)
 
 Предлагаемые изменения ведутся в `openspec/changes/`. Порядок работы описан в [AGENTS.md](AGENTS.md). Для проверки текущих спецификаций запустите `openspec validate --specs --strict`.
