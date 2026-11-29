@@ -67,6 +67,8 @@ async function decodeScene(blob, name) {
 }
 
 function App() {
+  const [theme, setTheme] = useState(() =>
+    localStorage.getItem("excalidraw-local-theme") === "dark" ? "dark" : "light");
   const [board, setBoard] = useState({ key: 0, data: null, path: "", revision: null, name: "" });
   const [folder, select] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -91,6 +93,10 @@ function App() {
   }
 
   function onChange(elements, state) {
+    if (state.theme !== theme) {
+      setTheme(state.theme);
+      localStorage.setItem("excalidraw-local-theme", state.theme);
+    }
     const signature = sceneSignature(elements, state);
     if (baseline.current === null) baseline.current = signature;
     markDirty(signature !== baseline.current);
@@ -253,7 +259,7 @@ function App() {
 
   const menu = MainMenu.DefaultItems;
   return (
-    <div className="app">
+    <div className="app" data-theme={theme}>
       {foldersVisible && <aside aria-label="Локальные папки">
         <div className="folder-header"><strong>Локальные папки</strong>
           <button aria-label="Обновить папки" title="Обновить папки" disabled={busy}
@@ -275,8 +281,8 @@ function App() {
         <div className="editor" inert={busy}>
           <Excalidraw key={board.key} excalidrawAPI={(editor) => { api.current = editor; }}
             initialData={board.data ? { ...board.data, scrollToContent: true } : undefined}
-            langCode="ru-RU" onChange={onChange}
-            UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false } }}>
+            langCode="ru-RU" theme={theme} onChange={onChange}
+            UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false, toggleTheme: true } }}>
             <MainMenu>
               <MainMenu.Item onSelect={() => input.current.click()}>Импортировать сцену</MainMenu.Item>
               <menu.SaveAsImage />
