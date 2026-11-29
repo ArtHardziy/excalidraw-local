@@ -1,0 +1,33 @@
+# Publish only source, tests and explicitly listed project files.
+/*
+!/.gitignore
+!/AGENTS.md
+!/LICENSE
+!/README.md
+!/THIRD_PARTY_NOTICES.md
+!/build.sh
+!/run.sh
+!/index.html
+!/package.json
+!/package-lock.json
+!/server.py
+!/vite.config.js
+!/src/
+/src/*
+!/src/*.js
+!/src/*.jsx
+!/src/*.css
+!/tests/
+/tests/*
+!/tests/test_*.py
+
+# Local configuration and credentials, including inside source directories.
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.excalidraw
+*.excalidrawlib
