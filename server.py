@@ -1,4 +1,5 @@
 import argparse
+import errno
 import hashlib
 import json
 import mimetypes
@@ -8,11 +9,13 @@ import stat
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock
-from urllib.parse import parse_qs, urlsplit
+from threading import RLock
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from acp import MAX_BYTES, run_prompt
 from mcp_bridge import Bridge, Workspace
+from workspace import WorkspaceState
+from workspace_http import WorkspaceViews
 
 DIST = Path(__file__).resolve().with_name("dist")
 LIMIT = 64 * 1024 * 1024
@@ -34,14 +37,15 @@ class Store:
     def __init__(self, root):
         self.root = Path(root).resolve(strict=True)
         self.workspace = revision(os.fsencode(self.root))
-        self.write_lock = Lock()
+        self.write_lock = RLock()
+        self.workspace_version = secrets.token_hex(8)
         if not self.root.is_dir():
             raise NotADirectoryError(self.root)
 
     @staticmethod
     def parts(path):
         parts = path.split("/")
-        if any(part in {"", ".", ".."} or "\x00" in part for part in parts):
+        if any(part in {"", ".", ".."} or part.casefold() == ".excalidraw-workspace" or "\x00" in part for part in parts):
             raise RequestError(400, "Недопустимый путь")
         return parts
 
@@ -65,6 +69,8 @@ class Store:
         with self.directory(self.parts(path) if path else []) as fd, os.scandir(fd) as items:
             entries = []
             for item in items:
+                if item.name.casefold() == ".excalidraw-workspace":
+                    continue
                 if item.is_dir(follow_symlinks=False):
                     entries.append({"name": item.name, "directory": True})
                 elif item.is_file(follow_symlinks=False) and Path(item.name).suffix.lower() in EXTENSIONS:
@@ -123,7 +129,20 @@ class Store:
                             current = None
                         if current is None or revision(current) != expected:
                             raise RequestError(409, "Файл изменился на диске")
+                        old_info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                        new_info = os.fstat(file.fileno())
+                        from workspace import WorkspaceState, fingerprint
+                        state = WorkspaceState(self, RequestError)
+                        old_identity = (old_info.st_dev, old_info.st_ino)
+                        new_identity = (new_info.st_dev, new_info.st_ino)
+                        state.prepare_identity(path, old_identity, new_identity, fingerprint(old_info), fingerprint(new_info))
                         os.replace(scratch, name, src_dir_fd=fd, dst_dir_fd=fd)
+                        try:
+                            os.fsync(fd)
+                        except OSError as error:
+                            if error.errno not in (errno.EINVAL, errno.ENOTSUP):
+                                raise
+                        state.reassign_identity(path, old_identity, new_identity)
                 finally:
                     try:
                         os.unlink(scratch, dir_fd=fd)
@@ -133,7 +152,7 @@ class Store:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self, status, data, content_type="application/json", etag=None):
+    def reply(self, status, data, content_type="application/json", etag=None, workspace_cursor=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
@@ -145,11 +164,13 @@ class Handler(BaseHTTPRequestHandler):
                          "frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
         if etag:
             self.send_header("ETag", f'"{etag}"')
+        if workspace_cursor is not None:
+            self.send_header("X-Workspace-Cursor", str(workspace_cursor))
         self.end_headers()
         self.wfile.write(data)
 
-    def json_reply(self, status, data):
-        self.reply(status, json.dumps(data, ensure_ascii=True).encode())
+    def json_reply(self, status, data, workspace_cursor=None):
+        self.reply(status, json.dumps(data, ensure_ascii=True).encode(), workspace_cursor=workspace_cursor)
 
     def handle_request(self, write=False, prompt=False):
         host = f"127.0.0.1:{self.server.server_port}"
@@ -196,8 +217,19 @@ class Handler(BaseHTTPRequestHandler):
                 if match is None and self.headers.get("If-None-Match") != "*":
                     raise RequestError(428, "Укажите версию файла или режим создания")
                 data = self.rfile.read(size)
-                new_revision = self.server.store.save(path, data, match.strip('"') if match else None)
-                self.json_reply(200, {"revision": new_revision})
+                store, views = self.server.store, self.server.workspace_views
+                with store.write_lock:
+                    cursor = self.headers.get("X-Workspace-Cursor")
+                    if match and cursor is not None:
+                        cursor = int(cursor)
+                        if not 0 <= cursor < 2**63:
+                            raise RequestError(400, "Некорректная позиция журнала")
+                        views.check_write_path(path, cursor)
+                    new_revision = store.save(path, data, match.strip('"') if match else None)
+                    if not match:
+                        store.workspace_version = secrets.token_hex(8)
+                    current_cursor = views.changes()['cursor']
+                self.json_reply(200, {"revision": new_revision, "cursor": current_cursor})
             elif url.path == "/api/acp/profiles":
                 profiles = getattr(self.server, "profiles", {})
                 self.json_reply(200, [{"id": key, "label": item["label"]} for key, item in profiles.items()])
@@ -206,10 +238,12 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/api/workspace":
                 self.json_reply(200, {"id": self.server.store.workspace})
             elif url.path == "/api/tree":
-                self.json_reply(200, self.server.store.entries(path))
+                self.json_reply(200, self.server.workspace_views.tree(path))
             elif url.path == "/api/file":
-                data, etag = self.server.store.read(path)
-                self.reply(200, data, "application/octet-stream", etag)
+                with self.server.store.write_lock:
+                    data, etag = self.server.store.read(path)
+                    cursor = self.server.workspace_views.changes()['cursor']
+                self.reply(200, data, "application/octet-stream", etag, workspace_cursor=cursor)
             else:
                 relative = "index.html" if url.path == "/" else url.path.lstrip("/")
                 target = DIST.joinpath(*Store.parts(relative)).resolve()
@@ -236,6 +270,42 @@ class Handler(BaseHTTPRequestHandler):
             return
         host = f"127.0.0.1:{self.server.server_port}"
         try:
+            if urlsplit(self.path).path == "/api/workspace/actions":
+                if self.headers.get("Host") != host or self.headers.get("Origin") != f"http://{host}":
+                    raise RequestError(403, "Недопустимый источник запроса")
+                if self.headers.get_content_type() != "application/json":
+                    raise RequestError(415, "Ожидается application/json")
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= LIMIT:
+                    raise RequestError(413, "Недопустимый размер запроса")
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict) or not {"action", "args"} <= set(body) or set(body) - {"action", "args", "operationId"}:
+                    raise ValueError()
+                action = body["action"]
+                views = self.server.workspace_views
+                current_cursor = None
+                if action in ("workspace_changes", "operation_status", "list_folders", "read_decorations",
+                              "list_labels", "list_filters", "list_trash", "search"):
+                    result = views.execute(action, body["args"], body.get("operationId"))
+                else:
+                    with self.server.store.write_lock:
+                        board = self.headers.get("X-Workspace-Board")
+                        if board is not None:
+                            cursor = int(self.headers.get("X-Workspace-Cursor", "-1"))
+                            board = unquote(board)
+                            self.server.store.parts(board)
+                            if not 0 <= cursor < 2**63:
+                                raise RequestError(400, "Некорректная позиция журнала")
+                            try:
+                                views.check_write_path(board, cursor)
+                            except RequestError as error:
+                                raise RequestError(412, str(error)) from error
+                        result = views.execute(action, body["args"], body.get("operationId"))
+                        self.server.store.workspace_version = secrets.token_hex(8)
+                        if result.get("moved"):
+                            current_cursor = views.changes()['cursor']
+                self.json_reply(200, result, workspace_cursor=current_cursor)
+                return
             if not getattr(self.server, "mcp_secret", None):
                 raise RequestError(404, "MCP выключен")
             if self.headers.get("Host") != host:
@@ -258,6 +328,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError()
             bridge = self.server.bridge
+            current_cursor = None
             session = self.headers.get("X-MCP-Session")
             if route == "/api/mcp/call":
                 response = bridge.call(body["tool"], body["args"])
@@ -275,11 +346,17 @@ class Handler(BaseHTTPRequestHandler):
                 with bridge.lock:
                     command = bridge.check_command(session, body["id"])
                     if "workspace_result" not in command:
-                        command["workspace_result"] = self.server.workspace.execute(command["tool"], command["args"])
+                        with self.server.store.write_lock:
+                            command["workspace_result"] = self.server.workspace.execute(command["tool"], command["args"])
+                            if command["tool"] != "list_workspace":
+                                self.server.store.workspace_version = secrets.token_hex(8)
+                            if command["workspace_result"].get("moved"):
+                                command["workspace_cursor"] = self.server.workspace_views.changes()['cursor']
                     response = command["workspace_result"]
+                    current_cursor = command.get("workspace_cursor")
             else:
                 raise RequestError(404, "Адрес не найден")
-            self.json_reply(200, response)
+            self.json_reply(200, response, workspace_cursor=current_cursor)
         except RequestError as error:
             self.json_reply(error.status, {"error": str(error)})
         except (ValueError, KeyError, TypeError, RecursionError):
@@ -338,6 +415,8 @@ def main():
             server.mcp_secret = os.environ.get("EXCALIDRAW_MCP_SECRET")
             server.bridge = Bridge(RequestError)
             server.workspace = Workspace(store, RequestError)
+            server.workspace_state = WorkspaceState(store, RequestError)
+            server.workspace_views = WorkspaceViews(store, server.workspace_state, RequestError, server.workspace)
             print(f"http://127.0.0.1:{args.port} — {store.root}", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:

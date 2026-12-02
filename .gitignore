@@ -109,3 +109,27 @@
 /openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/*/*
 !/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/board-workspace/spec.md
 !/openspec/changes/archive/2026-11-29-persist-canvas-on-reload/specs/local-storage/spec.md
+
+# Workspace management proposal.
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/.openspec.yaml
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/proposal.md
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/design.md
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/tasks.md
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/specs/
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/specs/board-workspace/
+!/openspec/changes/archive/2026-11-29-manage-workspace-items/specs/board-workspace/spec.md
+.excalidraw-workspace/
+
+!/workspace.py
+!/tests/workspace-paths.test.js
+!/workspace_http.py
+
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/.openspec.yaml
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/proposal.md
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/design.md
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/tasks.md
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/specs/
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/specs/board-workspace/
+!/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/specs/board-workspace/spec.md

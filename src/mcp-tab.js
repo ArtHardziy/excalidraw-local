@@ -8,7 +8,8 @@ export async function mcpRequest(route, session, body = {}) {
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error);
-  return result;
+  const cursor = response.headers.get("X-Workspace-Cursor");
+  return cursor === null ? result : { ...result, cursor: Number(cursor) };
 }
 
 export function useMcpTab(execute, report) {

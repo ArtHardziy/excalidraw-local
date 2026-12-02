@@ -12,6 +12,8 @@ button:disabled { cursor: default; opacity: .65; }
   --hover: #f0efff;
   --selected: #e8e6ff;
   --backdrop: #25243a55;
+  --accent: #6755ce;
+  --danger: #9c303a;
   display: flex;
   height: 100dvh;
   color: var(--text);
@@ -27,17 +29,37 @@ button:disabled { cursor: default; opacity: .65; }
   --hover: #333240;
   --selected: #403c59;
   --backdrop: #0009;
+  --accent: #a69aff;
+  --danger: #ff9ca7;
 }
 .app > aside { flex: 0 0 min(260px, 32vw); min-width: 0; background: var(--surface-muted); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
 .folder-header, .app > main > header, .dialog-actions { display: flex; align-items: center; gap: 8px; }
 .folder-header, .app > main > header { padding: 8px 12px; min-height: 34px; }
 .folder-header { justify-content: space-between; }
 .app > main > header { border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.app > main > header strong { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.app > main > header button, .folder-header button, .dialog-actions button { padding: 5px 9px; border: 1px solid var(--button-border); border-radius: 6px; background: var(--surface); }
-.app > main > header button:hover, .folder-header button:hover, .dialog-actions button:hover { background: var(--hover); }
+.app > main > header .board-title { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.app > main > header button, .app > aside button:not(.row), .app > dialog button {
+  padding: 5px 9px;
+  border: 1px solid var(--button-border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+.app > main > header button:hover:enabled, .app > aside button:not(.row):hover:enabled, .app > dialog button:hover:enabled {
+  background: var(--hover);
+}
+.app :is(button, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app :is(.workspace-search, dialog, .board-title) :is(input:not([type=checkbox]), select) {
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 1px solid var(--button-border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+}
 .tree { list-style: none; padding: 0 0 0 12px; margin: 0; }
-.root-tree { padding: 0 6px; overflow: auto; }
+.root-tree { flex: 1 1 auto; min-height: 0; padding: 0 6px; overflow: auto; }
 .row { display: block; background: transparent; border: 0; width: 100%; text-align: left; padding: 5px 7px; border-radius: 5px; overflow-wrap: anywhere; }
 .row:hover, .row.selected { background: var(--selected); }
 .app > main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -85,3 +107,44 @@ button:disabled { cursor: default; opacity: .65; }
   overflow: auto;
   overflow-wrap: anywhere;
 }
+
+.app > main > header button.board-title { border-color: transparent; text-align: left; font-weight: bold; }
+.board-title input { max-width: 100%; font: inherit; }
+.selection-count { padding: 4px 12px; }
+.row.drop-target { outline: 2px solid #7667da; outline-offset: -2px; }
+.workspace-row { display: flex; gap: 2px; align-items: flex-start; }
+.workspace-row > .row { flex: 1; min-width: 0; }
+.app .workspace-icon-button {
+  flex: none;
+  min-width: 28px;
+  padding-inline: 5px;
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+.app .workspace-row .row-actions { background: transparent; border-color: transparent; }
+.workspace-menu {
+  position: fixed;
+  z-index: 20;
+  display: grid;
+  min-width: min(190px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  box-shadow: 0 6px 24px #0004;
+}
+.workspace-menu button { border: 0; border-radius: 5px; background: transparent; padding: 7px 10px; text-align: left; }
+.workspace-menu button:hover, .workspace-menu button:focus-visible { background: var(--hover); }
+.workspace-menu .workspace-danger { color: var(--danger); }
+.workspace-dialog { width: min(28rem, calc(100vw - 32px)); box-sizing: border-box; max-height: calc(100dvh - 32px); }
+.app > .workspace-dialog > h2 { margin-bottom: 14px; }
+.workspace-dialog select { width: 100%; }
+.workspace-dialog .dialog-actions { margin-top: 14px; }
+.workspace-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 63px), 1fr)); gap: 5px; padding: 3px 10px; }
+.app > aside .workspace-actions button { padding-inline: 4px; font-size: .93rem; }
+.trash-list { display: grid; gap: 7px; list-style: none; padding: 0; }
+.trash-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
