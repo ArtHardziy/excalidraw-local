@@ -1,4 +1,5 @@
 import { cpSync } from "node:fs";
+import { removeDiagramImport } from "./compat/editor-transform.js";
 
 export default {
   plugins: [{
@@ -9,6 +10,7 @@ export default {
 
       // Excalidraw 0.18.1 has no public slot for the help dialog header.
       const linkPattern = /(?:\/\* @__PURE__ \*\/ )?(\w+)\(\s*"a",\s*\{\s*className:\s*"HelpDialog__btn",\s*href:\s*"([^"]+)"[\s\S]*?children:\s*\[[\s\S]*?\]\s*\}\s*\)/g;
+      if (id.endsWith("/prod/index.js")) code = removeDiagramImport(code);
       const links = [...code.matchAll(linkPattern)];
       const [docs, blog, issues, youtube] = links;
       const githubLabel = /\w+\("helpDialog\.github"\)/;

@@ -11,9 +11,50 @@
     "@modelcontextprotocol/sdk": "1.32.1",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "crc-32": "file:./compat/png-crc",
+    "@excalidraw/mermaid-to-excalidraw": "file:./compat/diagram-import"
   },
   "devDependencies": {
     "vite": "7.3.1"
+  },
+  "overrides": {
+    "crc-32": "file:./compat/png-crc",
+    "@excalidraw/mermaid-to-excalidraw": "file:./compat/diagram-import",
+    "picomatch": "4.0.7",
+    "content-type": "1.0.5",
+    "iconv-lite": "0.6.3",
+    "nanoid": "3.3.3",
+    "points-on-curve": "1.0.1",
+    "commander": "7.2.0",
+    "@radix-ui/primitive": "1.1.1",
+    "@radix-ui/react-context": "1.1.1",
+    "@radix-ui/react-id": "1.1.0",
+    "@radix-ui/react-use-layout-effect": "1.1.0",
+    "@radix-ui/react-presence": "1.1.2",
+    "@radix-ui/react-compose-refs": "1.1.1",
+    "@radix-ui/react-primitive": "2.0.2",
+    "@radix-ui/react-slot": "1.1.2",
+    "@radix-ui/react-use-callback-ref": "1.1.0",
+    "@radix-ui/react-use-controllable-state": "1.1.0",
+    "express": {
+      "content-type": "1.0.5"
+    },
+    "body-parser": {
+      "content-type": "1.0.5",
+      "iconv-lite": "0.6.3"
+    },
+    "raw-body": {
+      "iconv-lite": "0.6.3"
+    },
+    "type-is": {
+      "content-type": "1.0.5"
+    },
+    "negotiator": {
+      "content-type": "1.0.5"
+    },
+    "postcss": {
+      "nanoid": "3.3.3"
+    }
   }
 }

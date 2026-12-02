@@ -133,3 +133,26 @@
 !/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/specs/
 !/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/specs/board-workspace/
 !/openspec/changes/archive/2026-11-30-stabilize-workspace-interface/specs/board-workspace/spec.md
+
+# Editor compatibility modules and regression checks.
+!/compat/
+/compat/*
+!/compat/editor-transform.js
+!/compat/diagram-import/
+/compat/diagram-import/*
+!/compat/diagram-import/index.js
+!/compat/diagram-import/package.json
+!/compat/png-crc/
+/compat/png-crc/*
+!/compat/png-crc/index.cjs
+!/compat/png-crc/package.json
+!/tests/editor-dependencies.test.js
+
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/.openspec.yaml
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/proposal.md
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/design.md
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/tasks.md
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/specs/
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/specs/scene-exchange/
+!/openspec/changes/archive/2026-12-02-streamline-editor-dependencies/specs/scene-exchange/spec.md
